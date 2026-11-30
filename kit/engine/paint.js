@@ -1,4 +1,4 @@
-// Canvas2D painted textures (our own). All deterministic.
+// Canvas2D painted textures (deterministic, flat-with-dark-seams + diegetic props).
 import * as THREE from './lib/three.module.js';
 
 export const rng = (seed) => { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
@@ -23,32 +23,31 @@ export function planks(seed = 1, rot = 0) {
   }
   return c;
 }
+
 export function beam(seed = 2, base = [30, 40, 40]) {
   const [c, g] = cv(256, 512), r = rng(seed);
   g.fillStyle = hsl(base[0], base[1], base[2]); g.fillRect(0, 0, 256, 512);
   for (let k = 0; k < 40; k++) { g.strokeStyle = hsl(base[0] - 3, base[1], base[2] - 8 - r() * 10, .45); g.lineWidth = 1 + r() * 3; g.beginPath(); const x = r() * 256; g.moveTo(x, 0); g.bezierCurveTo(x + 8, 170, x - 8, 340, x + r() * 10 - 5, 512); g.stroke(); }
   return c;
 }
-/** rotting pile: wet dark lower part, moss, rot holes, pale fungus streaks */
+
 export function rotten(seed = 3) {
   const [c, g] = cv(256, 1024), r = rng(seed);
   const gr = g.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, '#6b4a2e'); gr.addColorStop(0.45, '#4f3722'); gr.addColorStop(0.8, '#33281c'); gr.addColorStop(1, '#22231a');
   g.fillStyle = gr; g.fillRect(0, 0, 256, 1024);
   for (let k = 0; k < 50; k++) { g.strokeStyle = `rgba(20,12,6,${.3 + r() * .4})`; g.lineWidth = 1 + r() * 3; g.beginPath(); const x = r() * 256; g.moveTo(x, 0); g.bezierCurveTo(x + 10, 300, x - 10, 700, x + r() * 10 - 5, 1024); g.stroke(); }
-  // moss bands near the water line and patches
   for (let i = 0; i < 260; i++) { const y = 650 + Math.pow(r(), 0.6) * 374; g.fillStyle = hsl(85 + r() * 25, 45, 26 + r() * 14, .85); g.beginPath(); g.ellipse(r() * 256, y, 4 + r() * 12, 3 + r() * 6, 0, 0, 7); g.fill(); }
   for (let i = 0; i < 70; i++) { g.fillStyle = hsl(95, 40, 30 + r() * 10, .8); g.beginPath(); g.ellipse(r() * 256, r() * 650, 3 + r() * 8, 2 + r() * 5, 0, 0, 7); g.fill(); }
-  // rot holes with cracks
   for (let i = 0; i < 9; i++) {
     const x = r() * 256, y = 200 + r() * 760, w = 10 + r() * 26, h = 18 + r() * 50;
     g.fillStyle = '#120c08'; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, 7); g.fill();
     g.strokeStyle = '#8a6a48'; g.lineWidth = 3; g.beginPath(); g.ellipse(x - 2, y - 2, w, h, 0, 3.6, 5.6); g.stroke();
     g.strokeStyle = '#120c08'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + 6, y - h - 40 - r() * 60); g.moveTo(x, y + h); g.lineTo(x - 5, y + h + 30 + r() * 50); g.stroke();
   }
-  // pale fungus spots
   for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(226,214,180,${.5 + r() * .4})`; g.beginPath(); g.ellipse(r() * 256, 150 + r() * 700, 2 + r() * 4, 2 + r() * 3, 0, 0, 7); g.fill(); }
   return c;
 }
+
 export function stone(seed = 4, hue = 36, sat = 14, lig = 66, bw = 128, bh = 64) {
   const [c, g] = cv(512, 512), r = rng(seed);
   g.fillStyle = '#4a4238'; g.fillRect(0, 0, 512, 512);
@@ -57,21 +56,21 @@ export function stone(seed = 4, hue = 36, sat = 14, lig = 66, bw = 128, bh = 64)
     g.fillStyle = hsl(hue + r() * 8 - 4, sat, L); g.beginPath(); g.roundRect(x + 3, y + 3, bw - 6, bh - 6, 6); g.fill();
     g.fillStyle = hsl(hue, sat, L + 7, .6); g.fillRect(x + 6, y + 5, bw - 14, 5);
     g.fillStyle = hsl(hue, sat, L - 12, .5); g.fillRect(x + 6, y + bh - 10, bw - 12, 5);
-    speckle(g, 0, 0, r, 0, ['#000']);
     for (let k = 0; k < 6; k++) { g.fillStyle = hsl(hue, sat, L - 8 - r() * 8, .6); g.beginPath(); g.ellipse(x + r() * bw, y + r() * bh, 2 + r() * 5, 1 + r() * 3, 0, 0, 7); g.fill(); }
   }
   return c;
 }
+
 export function mossy(c0, seed = 5, amt = 1) {
   const [c, g] = cv(c0.width, c0.height), r = rng(seed); g.drawImage(c0, 0, 0);
   for (let i = 0; i < 500 * amt; i++) { const y = c.height * (0.4 + 0.6 * Math.pow(r(), 0.5)); g.fillStyle = hsl(90 + r() * 30, 40, 28 + r() * 16, .85); g.beginPath(); g.ellipse(r() * c.width, y, 4 + r() * 10, 3 + r() * 6, 0, 0, 7); g.fill(); }
-  // ivy strands with leaves
   for (let s = 0; s < 8 * amt; s++) {
     let x = r() * c.width, y = c.height;
     for (let k = 0; k < 40; k++) { x += (r() - 0.5) * 18; y -= 8 + r() * 6; g.fillStyle = hsl(100 + r() * 20, 45, 30 + r() * 15); g.beginPath(); g.ellipse(x, y, 7, 5, r() * 3, 0, 7); g.fill(); g.strokeStyle = '#1d2b14'; g.lineWidth = 1.5; g.stroke(); }
   }
   return c;
 }
+
 export function grass(seed = 6) {
   const [c, g] = cv(512, 512), r = rng(seed);
   g.fillStyle = '#6fa04a'; g.fillRect(0, 0, 512, 512);
@@ -80,12 +79,14 @@ export function grass(seed = 6) {
   for (let i = 0; i < 30; i++) { g.fillStyle = ['#f3e27a', '#ffffff', '#e8a0c0'][i % 3]; g.beginPath(); g.arc(r() * 512, r() * 512, 2.5, 0, 7); g.fill(); }
   return c;
 }
+
 export function dirt(seed = 7) {
   const [c, g] = cv(512, 512), r = rng(seed);
   g.fillStyle = '#a88a62'; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 300; i++) { g.fillStyle = hsl(30 + r() * 10, 25, 40 + r() * 25, .6); g.beginPath(); g.ellipse(r() * 512, r() * 512, 3 + r() * 14, 2 + r() * 8, r() * 3, 0, 7); g.fill(); }
   return c;
 }
+
 export function plaster(seed = 8, hue = 40) {
   const [c, g] = cv(256, 256), r = rng(seed);
   g.fillStyle = hsl(hue, 40, 86); g.fillRect(0, 0, 256, 256);
@@ -93,6 +94,7 @@ export function plaster(seed = 8, hue = 40) {
   g.fillStyle = hsl(hue, 20, 60, .5); g.fillRect(0, 236, 256, 20);
   return c;
 }
+
 export function roof(seed = 9) {
   const [c, g] = cv(256, 256), r = rng(seed);
   g.fillStyle = '#7b2e1c'; g.fillRect(0, 0, 256, 256);
@@ -103,6 +105,7 @@ export function roof(seed = 9) {
   }
   return c;
 }
+
 export function marble(seed = 10) {
   const [c, g] = cv(256, 512), r = rng(seed);
   g.fillStyle = '#efe7d6'; g.fillRect(0, 0, 256, 512);
@@ -110,6 +113,7 @@ export function marble(seed = 10) {
   for (let k = 0; k < 10; k++) { g.strokeStyle = 'rgba(150,140,130,.35)'; g.lineWidth = 1.5; g.beginPath(); let x = r() * 256, y = 0; g.moveTo(x, y); while (y < 512) { x += r() * 30 - 15; y += 20 + r() * 30; g.lineTo(x, y); } g.stroke(); }
   return c;
 }
+
 export function banner() {
   const [c, g] = cv(256, 512);
   g.fillStyle = '#b8282b'; g.fillRect(0, 0, 256, 512);
@@ -121,7 +125,7 @@ export function banner() {
   for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(i * 32, 512); g.lineTo(i * 32 + 16, 470); g.lineTo(i * 32 + 32, 512); g.fillStyle = '#000'; g.globalCompositeOperation = 'destination-out'; g.fill(); g.globalCompositeOperation = 'source-over'; }
   return c;
 }
-/** interior of the helmet, planar-mapped: rusty iron + the carved message */
+
 export function helmetInside(reveal = 1) {
   const [c, g] = cv(1024, 1024), r = rng(77);
   const gr = g.createRadialGradient(512, 512, 40, 512, 512, 520); gr.addColorStop(0, '#6d675e'); gr.addColorStop(0.7, '#575148'); gr.addColorStop(1, '#3a352f');
@@ -136,19 +140,132 @@ export function helmetInside(reveal = 1) {
     for (const ch of t) {
       const cw = g.measureText(ch).width, a = (r() - 0.5) * 0.12, dy = (r() - 0.5) * 10;
       g.save(); g.translate(x + cw / 2, ys[li] + dy); g.rotate(a);
-      g.fillStyle = '#d6cdbd'; g.fillText(ch, 3, 4);       // lit lower lip of the groove
-      g.fillStyle = '#16120f'; g.fillText(ch, 0, 0);       // groove
+      g.fillStyle = '#d6cdbd'; g.fillText(ch, 3, 4);
+      g.fillStyle = '#16120f'; g.fillText(ch, 0, 0);
       g.fillStyle = 'rgba(70,60,50,.9)'; g.fillText(ch, -2, -3);
       g.restore(); x += cw;
     }
   });
-  // scratch-out flourish under the words
   g.strokeStyle = '#16120f'; g.lineWidth = 7; g.beginPath(); g.moveTo(330, 765); g.lineTo(700, 760); g.stroke();
   g.strokeStyle = '#cbbfa9'; g.lineWidth = 3; g.beginPath(); g.moveTo(332, 772); g.lineTo(702, 767); g.stroke();
   return c;
 }
+
 export function radial(col = '0,0,0', a = 0.55) {
   const [c, g] = cv(128, 128), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(0.55, `rgba(${col},${a * 0.6})`); gr.addColorStop(1, `rgba(${col},0)`);
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return c;
+}
+
+// ---------------- Universal World & Diegetic Prop Painters ----------------
+export function steel(seed = 21) {
+  const [c, g] = cv(256, 256), r = rng(seed);
+  g.fillStyle = '#7e8894'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 60; i++) {
+    g.strokeStyle = i % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(20,24,30,0.22)';
+    g.lineWidth = 1 + r() * 2;
+    const y = r() * 256; g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke();
+  }
+  for (let x = 24; x < 256; x += 64) for (const y of [20, 236]) {
+    g.fillStyle = '#4e5660'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
+  }
+  return c;
+}
+
+export function gravel(seed = 22) {
+  const [c, g] = cv(512, 512), r = rng(seed);
+  g.fillStyle = '#8b8378'; g.fillRect(0, 0, 512, 512);
+  speckle(g, 512, 512, r, 1100, ['#665f56', '#a49b8f', '#504a42', '#bfb7aa'], [2, 5]);
+  return c;
+}
+
+export function canyonRock(seed = 23) {
+  const [c, g] = cv(512, 512), r = rng(seed);
+  g.fillStyle = '#c8734b'; g.fillRect(0, 0, 512, 512);
+  const bands = ['#b25a36', '#d88b5c', '#9e4728', '#e3a273'];
+  let y = 0;
+  while (y < 512) {
+    const h = 18 + r() * 38;
+    g.fillStyle = bands[(r() * bands.length) | 0];
+    g.fillRect(0, y, 512, h);
+    y += h;
+  }
+  speckle(g, 512, 512, r, 240, ['rgba(50,22,12,0.25)', 'rgba(255,220,190,0.2)'], [3, 9]);
+  return c;
+}
+
+export function blueprint(seed = 24) {
+  const [c, g] = cv(512, 512);
+  g.fillStyle = '#1c4d8c'; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 1;
+  for (let i = 0; i <= 512; i += 32) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
+    g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke();
+  }
+  g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.strokeRect(20, 20, 472, 472);
+  return c;
+}
+
+export function newspaper({ masthead = 'THE DAILY CHRONICLE', headline = 'NEW RECORD SET!', subhead = 'ENGINEERS CELEBRATE BREAKTHROUGH' } = {}) {
+  const [c, g] = cv(768, 1024);
+  g.fillStyle = '#f3ecda'; g.fillRect(0, 0, 768, 1024);
+  g.strokeStyle = '#1a1816'; g.lineWidth = 10; g.strokeRect(24, 24, 720, 976);
+  g.fillStyle = '#1a1816'; g.textAlign = 'center';
+  g.font = 'bold 42px DejaVu Serif, serif'; g.fillText(masthead, 384, 96);
+  g.fillRect(48, 118, 672, 6); g.fillRect(48, 130, 672, 2);
+  g.font = '900 68px Arial Black, Arial, sans-serif';
+  const words = headline.split(' ');
+  const mid = Math.ceil(words.length / 2);
+  g.fillText(words.slice(0, mid).join(' '), 384, 215);
+  if (words.length > 1) g.fillText(words.slice(mid).join(' '), 384, 290);
+  g.font = 'bold 28px Arial, sans-serif'; g.fillStyle = '#4a4238';
+  g.fillText(subhead, 384, 345);
+  // illustration box + columns
+  g.fillStyle = '#d7ccb4'; g.fillRect(56, 380, 656, 300);
+  g.strokeStyle = '#1a1816'; g.lineWidth = 4; g.strokeRect(56, 380, 656, 300);
+  g.fillStyle = '#3a352f';
+  for (let col = 0; col < 3; col++) {
+    const x0 = 60 + col * 224;
+    for (let row = 0; row < 9; row++) g.fillRect(x0, 715 + row * 28, 196, 12);
+  }
+  return c;
+}
+
+export function calendarPage({ year = '1889', month = 'JULY', day = '14' } = {}) {
+  const [c, g] = cv(512, 640);
+  g.fillStyle = '#faf6ee'; g.fillRect(0, 0, 512, 640);
+  g.fillStyle = '#c4322b'; g.fillRect(0, 0, 512, 165);
+  g.strokeStyle = '#1b1918'; g.lineWidth = 12; g.strokeRect(6, 6, 500, 628);
+  g.fillStyle = '#ffffff'; g.textAlign = 'center';
+  g.font = 'bold 46px Arial, sans-serif'; g.fillText(year, 256, 68);
+  g.font = '900 58px Arial Black, Arial, sans-serif'; g.fillText(month, 256, 136);
+  g.fillStyle = '#1b1918'; g.font = '900 260px Arial Black, Arial, sans-serif';
+  g.fillText(String(day), 256, 440);
+  return c;
+}
+
+export function signBanner({ text = '1,000 MILES', bg = '#f5efe0', fg = '#1b1918', border = '#8f2424' } = {}) {
+  const [c, g] = cv(1024, 320);
+  g.fillStyle = bg; g.fillRect(0, 0, 1024, 320);
+  g.strokeStyle = border; g.lineWidth = 20; g.strokeRect(14, 14, 996, 292);
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 108px Arial Black, Arial, sans-serif';
+  g.fillText(text, 512, 164);
+  return c;
+}
+
+export function gaugeScale({ label = 'EXPANSION', value = '+1.2 mm', accent = '#d93829' } = {}) {
+  const [c, g] = cv(512, 512);
+  g.fillStyle = '#f2ede2'; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = '#1b1918'; g.lineWidth = 10; g.strokeRect(12, 12, 488, 488);
+  g.fillStyle = '#1b1918'; g.textAlign = 'center';
+  g.font = 'bold 40px Arial, sans-serif'; g.fillText(label, 256, 95);
+  for (let i = 0; i <= 10; i++) {
+    const x = 66 + i * 38;
+    g.fillRect(x - 2, 180, 4, i % 5 === 0 ? 75 : 45);
+  }
+  g.fillStyle = accent;
+  g.beginPath(); g.moveTo(370, 275); g.lineTo(350, 320); g.lineTo(390, 320); g.closePath(); g.fill();
+  g.font = '900 76px Arial Black, Arial, sans-serif'; g.fillText(value, 256, 425);
+  return c;
 }
