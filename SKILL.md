@@ -2,6 +2,13 @@
 name: cartoon-audio-short
 description: Make a vertical animated cartoon short. Offers 10 ideas, writes the script, then turns the user's voiceover into a finished MP4 with music, SFX, and kinetic 1-2 word captions. Use for any cartoon short or animated story video request.
 ---
+## Execution Ownership & User Role (CRITICAL)
+
+- **User Role (Input Only):** The user is a non-technical creator. Their ONLY responsibilities are:
+  1. Selecting a story angle/idea proposed by the AI and approving the 5-Beat script.
+  2. Providing the recorded voiceover audio file (unless TTS is explicitly requested).
+- **AI Role (Full Autonomous Execution):** Once the script is approved and voiceover audio is available, the AI MUST autonomously execute every remaining step in the workspace (`setup.sh`, `timing.py`, `captions.py`, scene assembly, `render.mjs`, `mix.py`, and `finish.sh`) until the final `.mp4` file is produced.
+- **Zero User-Side Commands:** NEVER ask the user to run terminal commands, edit code, install dependencies, or trigger renders manually. Deliver the completed `.mp4` file path directly upon completion.
 
 # Cartoon short: idea → script → voiceover → finished MP4
 
