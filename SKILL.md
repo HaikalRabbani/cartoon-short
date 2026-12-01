@@ -60,6 +60,7 @@ Use plain spoken language, contractions, short sentences (7–14 words), and num
 If `~/cartoon-short/kit` does not exist in the workspace, clone the repository directly without asking the user:
 ```bash
 git clone --depth 1 https://github.com/HaikalRabbani/cartoon-short ~/cartoon-short
+```
 Clone or extract the kit and create a project folder:
 `bash kit/tools/setup.sh ~/shorts/<slug>`
 Requirements: Node 22.6+ (`module.stripTypeScriptTypes`), Python 3 (`numpy`, `scipy`, `Pillow`), `ffmpeg`, and Playwright Chromium (`--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`). Inform the user of estimated render time before starting a long render.
