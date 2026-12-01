@@ -95,4 +95,4 @@ Requirements: Node 22.6+ (`module.stripTypeScriptTypes`), Python 3 (`numpy`, `sc
 1. Render stills contact sheet: `node render.mjs stills/a "5,45,..."` → `python3 sheet.py stills/a stills/sheet_a.jpg`. Send to user.
 2. Render all frames: `node render.mjs frames "0-<N-1>"` (`RESUME=1` to continue).
 3. Synthesize stems in `audio.py` (`music.wav`, `sfx.wav`), then mix: `python3 mix.py voice.mp3 music.wav sfx.wav`.
-4. Encode & QA: `bash finish.sh "Title Of Short"` (normalizes to −14 LUFS, limits peaks to −1 dBFS, burns `work/captions.ass`, runs freeze/black QA, and outputs `out/qa_sheet.jpg`).
+4. Encode & QA: `bash finish.sh "Title Of Short"` (normalizes to −14 LUFS, limits peaks to −1 dBFS, regenerates and burns `work/captions.ass` from `work/words.json` unless `--no-captions` is passed, runs freeze/black QA, and outputs `out/qa_sheet.jpg`). To adjust subtitle text or timing, edit `work/words.json` instead of `work/captions.ass`.
