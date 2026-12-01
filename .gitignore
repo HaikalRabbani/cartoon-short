@@ -1,0 +1,15 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+
+# Local workspace / render outputs
+work/
+out/
+stills/
+frames/
+node_modules/
