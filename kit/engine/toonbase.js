@@ -1,5 +1,5 @@
 // kit/engine/toonbase.js
-// Foundational 2D bean-head cartoon character engine for cartoon-short.
+// Foundational white-headed stick-figure character engine for cartoon-short.
 // Concatenated with roman.js via: cat web/toonbase.js web/roman.js > web/toon.js
 // Exposes window.T (Pen, headBlob, drawFace, drawLimb2Seg, drawReactions, computeRig, makeCard).
 
@@ -369,51 +369,23 @@
     a,
     joint,
     b,
-    rTop = 20,
-    rMid = 17,
-    rEnd = 14,
-    upperColor = '#3b82f6',
-    lowerColor = null,
-    cuffColor = null,
     ink = INK,
-    lw = DEFAULT_LINE,
+    lw = 9.5,
   }) {
-    const seg2Color = lowerColor || upperColor;
-
-    // 1. Filled shapes first so internal elbow/knee seam stays clean
-    p.capsule(a.x, a.y, joint.x, joint.y, rTop, rMid, upperColor, null, 0);
-    p.capsule(joint.x, joint.y, b.x, b.y, rMid, rEnd, seg2Color, null, 0);
-
-    // 2. Outer ink pass
-    p.capsule(a.x, a.y, joint.x, joint.y, rTop, rMid, null, ink, lw);
-    p.capsule(joint.x, joint.y, b.x, b.y, rMid, rEnd, null, ink, lw);
-
-    // 3. Re-fill joint circle slightly inside stroke to blend sleeve/limb seamlessly
-    p.circle(joint.x, joint.y, Math.max(4, rMid - lw * 0.45), seg2Color, null, 0);
-
-    // Optional sleeve/pant cuff ring
-    if (cuffColor) {
-      p.circle(b.x, b.y, rEnd + 2.5, cuffColor, ink, lw * 0.85);
-    }
+    // Keep the two-segment rig for animation, but render it as clean ink lines.
+    // Clothing remains on the torso; exposed arms and legs stay monochrome.
+    p.line(a.x, a.y, joint.x, joint.y, ink, lw);
+    p.line(joint.x, joint.y, b.x, b.y, ink, lw);
+    p.circle(joint.x, joint.y, lw * 0.52, ink, null, 0);
   }
 
   function drawHand(p, x, y, {
-    skin = SKIN_TONES.warm,
     angle = 0,
-    grip = false,
-    flip = 1,
     scale = 1,
   } = {}) {
+    // Minimal rounded line endpoint; props remain drawn by the existing prop system.
     p.withTransform(() => {
-      if (grip) {
-        p.roundRect(-16, -15, 32, 30, 12, skin, INK, 5.5);
-        p.line(-6, -5, 10, -5, INK, 4);
-        p.line(-6, 4, 10, 4, INK, 4);
-      } else {
-        p.ellipse(0, 0, 17, 14, 0, skin, INK, 5.5);
-        // Thumb nub
-        p.ellipse(11 * flip, -9, 7, 5, -0.4 * flip, skin, INK, 4.5);
-      }
+      p.circle(0, 0, 6.5, INK, null, 0);
     }, { x, y, rot: angle, sx: scale, sy: scale });
   }
 
@@ -440,56 +412,19 @@
     y = 260,
     w = 186,
     h = 214,
-    yaw = 0,
     tilt = 0,
-    skin = SKIN_TONES.warm,
     faceTint = 'normal',
-    ears = true,
   } = {}) {
-    const yw = clamp(yaw, -1, 1);
-    const bendX = yw * 24;
+    const radius = Math.min(w, h) * 0.5;
 
     p.withTransform(() => {
-      // Ears (recede/advance with headYaw)
-      if (ears) {
-        const earLX = -w * 0.46 + yw * 18;
-        const earRX = w * 0.46 + yw * 18;
-        if (yw < 0.72) p.ellipse(earLX, 10, 14, 21, -0.1, skin, INK, 5.5);
-        if (yw > -0.72) p.ellipse(earRX, 10, 14, 21, 0.1, skin, INK, 5.5);
-      }
+      // Plain white circular head: no skin tone, ears, gradients, or jaw shadow.
+      p.circle(0, 0, radius, '#ffffff', INK, 7);
 
-      // Main bean head silhouette
-      p.bean(0, 0, w, h, {
-        topScale: 0.84,
-        botScale: 1.05,
-        pinch: 0.08,
-        bendX,
-        fill: skin,
-        stroke: INK,
-        lw: 7,
-      });
-
-      // Subtle warm jaw shadow
-      const c = p.ctx;
-      c.save();
-      c.beginPath();
-      c.ellipse(0, h * 0.36, w * 0.38, h * 0.12, 0, 0, Math.PI);
-      c.fillStyle = 'rgba(24, 24, 27, 0.08)';
-      c.fill();
-      c.restore();
-
-      // Optional emotional/environmental faceTint overlay
+      // Preserve optional emotional/environmental tint without changing the base head.
       const tintFill = FACE_TINTS[faceTint] || (typeof faceTint === 'string' && faceTint !== 'normal' ? faceTint : null);
       if (tintFill) {
-        p.bean(0, 0, w - 6, h - 6, {
-          topScale: 0.84,
-          botScale: 1.05,
-          pinch: 0.08,
-          bendX,
-          fill: tintFill,
-          stroke: null,
-          lw: 0,
-        });
+        p.circle(0, 0, radius - 3, tintFill, null, 0);
       }
     }, { x, y, rot: tilt });
   }
@@ -534,24 +469,10 @@
           return;
         }
 
-        // Sclera
-        p.circle(ex, eyeY, eyeR, '#ffffff', INK, 5);
-
-        // Pupil
+        // Simple black dot eyes; gaze remains controllable through lookX/lookY.
         const px = ex + clamp(yw * 6 + lookX * 5, -6, 6);
         const py = eyeY + clamp(lookY * 5, -5, 5);
-        const pRad = isShock ? 4.5 : 6.2;
-        p.circle(px, py, pRad, INK, null, 0);
-        p.circle(px - 2, py - 2, 2.1, '#ffffff', null, 0);
-
-        // Eyelid expression cuts
-        if (isAngry) {
-          p.line(ex - 15, eyeY - 12 + side * 5, ex + 15, eyeY - 12 - side * 5, INK, 6.5);
-        } else if (isWorried) {
-          p.line(ex - 14, eyeY - 12 - side * 4, ex + 14, eyeY - 12 + side * 4, INK, 5.5);
-        } else if (expr === 'smug') {
-          p.line(ex - 14, eyeY - 7, ex + 14, eyeY - 7, INK, 5.5);
-        }
+        p.circle(px, py, isShock ? 10 : 8.5, INK, null, 0);
       });
 
       // Eyebrows
@@ -559,10 +480,6 @@
       const tiltAmt = isAngry ? 9 : isWorried ? -7 : browTilt * 8;
       p.line(leftEyeX - 15, browY - tiltAmt, leftEyeX + 14, browY + tiltAmt * 0.5, INK, 6.5);
       p.line(rightEyeX - 14, browY + tiltAmt * 0.5, rightEyeX + 15, browY - tiltAmt, INK, 6.5);
-
-      // Simple cartoon nose
-      const noseX = faceOffsetX + yw * 10;
-      p.curve(noseX, eyeY + 8, noseX + (yw >= 0 ? 11 : -11), eyeY + 22, noseX, eyeY + 28, INK, 4.8);
 
       // Mouth
       const mouthX = faceOffsetX;

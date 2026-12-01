@@ -1,5 +1,5 @@
 // kit/engine/roman.js
-// Universal costume & prop library for 2D articulated bean-head characters.
+// Universal costume & prop library for white-headed stick-figure characters.
 // Concatenated after toonbase.js via: cat web/toonbase.js web/roman.js > web/toon.js
 // Exposes T.castFront, T.romanFront, T.OUTFITS, and T.PROPS.
 
@@ -770,7 +770,7 @@
   function castFront(p, outfitKey = 'worker', opts = {}) {
     const cfg = Object.assign({}, OUTFITS[outfitKey] || OUTFITS.worker, opts.palette || {});
     if (opts.nohelmet) cfg.hat = null;
-    const skin = opts.skin || cfg.skin || SKIN.warm;
+    const skin = '#ffffff'; // Retained for legacy calls; head and limb renderers enforce the new monochrome style.
     const facing = opts.facing === -1 ? -1 : 1;
     const yaw = clamp(opts.headYaw ?? (opts.look ? opts.look * 0.45 : 0), -1, 1);
     const leanRad = opts.torsoLean ?? (opts.tilt ? (opts.tilt * Math.PI) / 180 : 0);
