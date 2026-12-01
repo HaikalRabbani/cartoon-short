@@ -37,8 +37,8 @@ def grms(x, gate_db):
 
 rv, rm, rs = grms(v, -50), grms(m, -60), grms(s, -60)
 music_ratio = 10 ** (music_db / 20.0)
-gm = music_ratio * rv / rm
-gs = min(0.5 * rv / rs, 0.75 * np.abs(v).max() / max(np.abs(s).max(), 1e-9))
+gm = music_ratio * rv / max(rm, 1e-6)
+gs = min(0.5 * rv / max(rs, 1e-6), 0.75 * np.abs(v).max() / max(np.abs(s).max(), 1e-9))
 mix = v + gm * m + gs * s
 db = lambda a: 20 * np.log10(max(a, 1e-12))
 print(f'voice gated rms {db(rv):.2f} dBFS | music {db(grms(gm*m,-70)/rv):.2f} dB vs voice | sfx {db(grms(gs*s,-70)/rv):.2f} dB vs voice | sfx peak {db(gs*np.abs(s).max()/np.abs(v).max()):.2f} dB vs voice peak')

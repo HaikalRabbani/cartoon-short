@@ -232,3 +232,130 @@ export const fxAt = (f, T) => {
   }
   return out;
 };
+
+
+// ---------- 3D Roman Bridge & River World ----------
+export function buildWorld(scene, E) {
+  const { THREE, M, P, FX3D, add, box, tbox, makeWater, rx } = E;
+
+  // River water & banks
+  const water = makeWater(90, 900, 0);
+  scene.add(water);
+  add(tbox(900, 1.0, 900, 20), M.dirt, 0, -1.1, 0, scene, { cast: false });
+
+  // Left (z < -18) and Right (z > 18) grassy embankments + dirt approach roads
+  add(tbox(240, DECK, 220, 8), M.grass, 0, DECK / 2, -128);
+  add(tbox(240, DECK, 220, 8), M.grass, 0, DECK / 2, 128);
+  add(tbox(7.2, 0.08, 220, 3), M.dirt, -21.5, DECK + 0.02, -128);
+  add(tbox(7.2, 0.08, 220, 3), M.dirt, -21.5, DECK + 0.02, 128);
+
+  // Rolling background hills & distant mountain range
+  const hillCoords = [
+    [-65, 10, -85, 38], [-15, 13, -110, 46], [48, 15, -95, 52],
+    [82, 18, -32, 56], [68, 12, 65, 44], [-55, 11, 88, 42],
+  ];
+  for (const [hx, hy, hz, hr] of hillCoords) {
+    const hMesh = add(new THREE.SphereGeometry(hr, 20, 14), M.hill, hx, hy - hr * 0.45, hz);
+    hMesh.scale.set(1.5, 0.65, 1.3);
+  }
+  const mount = add(new THREE.ConeGeometry(46, 58, 7), M.mount, 95, 24, -145);
+  mount.scale.set(1.9, 1.0, 1.3);
+
+  // Bridge stone abutments & piers
+  const bridgeGroup = new THREE.Group();
+  scene.add(bridgeGroup);
+
+  const stonePiers = [];
+  for (const zc of [-18, -6, 6, 18]) {
+    const pier = add(tbox(6.4, DECK + 0.4, 2.2, 2), M.stone, -21.5, (DECK - 0.4) / 2, zc, bridgeGroup);
+    stonePiers.push(pier);
+  }
+
+  // Timber bridge deck planks & side railings (spanning z = -18..18 at x = -21.5)
+  add(tbox(5.6, 0.32, 37.5, 2), M.plank, -21.5, DECK - 0.16, 0, bridgeGroup);
+  for (const sx of [-24.1, -18.9]) {
+    add(tbox(0.24, 0.22, 37.5, 2), M.beam, sx, DECK + 0.95, 0, bridgeGroup);
+    for (let pz = -18; pz <= 18; pz += 3) {
+      add(tbox(0.22, 1.05, 0.22, 1), M.beamDark, sx, DECK + 0.48, pz, bridgeGroup);
+    }
+  }
+
+  // Rotting wooden under-deck supports & diagonal braces (revealed in 'under' shot)
+  const rotSupports = [];
+  for (let bz = -15; bz <= 15; bz += 3) {
+    rotSupports.push(add(tbox(0.36, 4.4, 0.36, 1), M.rot, -23.1, 3.2, bz, bridgeGroup));
+    rotSupports.push(add(tbox(0.36, 4.4, 0.36, 1), M.rotB, -19.9, 3.2, bz, bridgeGroup));
+  }
+  // Hero rotten diagonal brace under the bridge that cracks and falls at f >= 548
+  const heroBrace = add(tbox(0.34, 3.4, 0.34, 1), M.rot, -6.0, 3.7, 1.6, bridgeGroup);
+  heroBrace.rotation.z = rx(34);
+  add(tbox(6.4, 0.4, 24, 2), M.plank, -6.0, 5.6, 0, bridgeGroup);
+  for (const pz of [-9, 0, 9]) {
+    add(tbox(5.8, 5.8, 1.6, 2), M.stoneMoss, -6.0, 2.7, pz, bridgeGroup);
+  }
+
+  // Roman stone arch landmark + Imperial Banner ("SPQR") that falls in 'collapse'
+  const archGroup = new THREE.Group();
+  archGroup.position.set(58, 12, -16);
+  scene.add(archGroup);
+  add(tbox(3.2, 14, 3.2, 2), M.stone, -5, 7, 0, archGroup);
+  add(tbox(3.2, 14, 3.2, 2), M.stone, 5, 7, 0, archGroup);
+  add(tbox(14.5, 2.8, 3.6, 2), M.marble, 0, 14.8, 0, archGroup);
+
+  const bannerCanvas = P.banner({ title: 'SPQR', subtitle: 'IMPERIUM ROMANUM' });
+  const bannerMesh = FX3D.createDiegeticPlane(bannerCanvas, 3.4, 5.2);
+  bannerMesh.position.set(0, 10.6, 1.9);
+  archGroup.add(bannerMesh);
+
+  // Overturned Roman helmet with carved warning inside (visible in 'inside' shot)
+  const helmetGroup = new THREE.Group();
+  helmetGroup.visible = false;
+  scene.add(helmetGroup);
+  const bowl = add(
+    new THREE.SphereGeometry(1.0, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    M.iron, 0, 0, 0, helmetGroup
+  );
+  bowl.rotation.x = Math.PI;
+  const liningCanvas = P.helmetInside({ label: 'THE BRIDGE IS NOT SAFE' });
+  const liningPlane = FX3D.createDiegeticPlane(liningCanvas, 1.35, 1.35);
+  liningPlane.rotation.x = -Math.PI / 2;
+  liningPlane.position.y = 0.05;
+  helmetGroup.add(liningPlane);
+
+  let appliedOld = false;
+  return {
+    update(W_) {
+      // Switch stone piers to mossy weathered stone after the 30-year time jump
+      if (Boolean(W_.old) !== appliedOld) {
+        appliedOld = Boolean(W_.old);
+        for (const pMesh of stonePiers) {
+          pMesh.material = appliedOld ? M.stoneMoss : M.stone;
+        }
+      }
+
+      // Imperial banner collapse animation
+      if (W_.banner === 'gone') {
+        bannerMesh.visible = false;
+      } else {
+        bannerMesh.visible = true;
+        const fall = Math.max(0, W_.bannerFall || 0);
+        bannerMesh.position.y = 10.6 - Math.min(fall * 4.5, 9.5);
+        bannerMesh.rotation.x = Math.min(fall * 0.7, 1.35);
+      }
+
+      // Rotting support brace snap under the bridge
+      const bf = Math.max(0, W_.braceFall || 0);
+      heroBrace.position.y = 3.7 - bf * 3.8;
+      heroBrace.rotation.z = rx(34) + bf * 0.85;
+
+      // Helmet close-up insert
+      if (W_.helmet) {
+        helmetGroup.visible = true;
+        helmetGroup.position.set(W_.helmet.x, W_.helmet.y, W_.helmet.z);
+        helmetGroup.scale.setScalar(W_.helmet.s || 0.16);
+      } else {
+        helmetGroup.visible = false;
+      }
+    },
+  };
+}

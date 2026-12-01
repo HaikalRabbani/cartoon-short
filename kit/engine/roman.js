@@ -25,6 +25,121 @@
   // ---------------------------------------------------------------------------
 
   const OUTFITS = {
+    legion: {
+      skin: SKIN.tan,
+      shirt: '#991b1b',
+      armor: '#94a3b8',
+      sleeve: '#991b1b',
+      cuff: '#cbd5e1',
+      pants: '#991b1b',
+      boot: '#5c3a21',
+      belt: '#78350f',
+      hair: '#27272a',
+      hairStyle: 'short',
+      hat: 'galea',
+      hatColor: '#94a3b8',
+      tunic: true,
+    },
+    old: {
+      skin: SKIN.warm,
+      shirt: '#7f1d1d',
+      armor: '#64748b',
+      sleeve: '#7f1d1d',
+      cuff: '#94a3b8',
+      pants: '#7f1d1d',
+      boot: '#451a03',
+      belt: '#78350f',
+      hair: '#e2e8f0',
+      hairStyle: 'wild',
+      hat: 'galea',
+      hatColor: '#64748b',
+      tunic: true,
+    },
+    toga: {
+      skin: SKIN.light,
+      shirt: '#fafaf9',
+      sash: '#7e22ce',
+      sleeve: '#fafaf9',
+      cuff: null,
+      pants: '#f5f5f4',
+      boot: '#78350f',
+      belt: '#eab308',
+      hair: '#a1a1aa',
+      hairStyle: 'laurel',
+      hat: null,
+      tunic: true,
+    },
+    civA: {
+      skin: SKIN.warm,
+      shirt: '#e7e5e4',
+      sash: '#b45309',
+      sleeve: SKIN.warm,
+      cuff: null,
+      pants: '#d6d3d1',
+      boot: '#78350f',
+      belt: '#78350f',
+      hair: '#3f2e21',
+      hairStyle: 'curly',
+      hat: null,
+      tunic: true,
+    },
+    civB: {
+      skin: SKIN.tan,
+      shirt: '#fef3c7',
+      sash: '#1d4ed8',
+      sleeve: SKIN.tan,
+      cuff: null,
+      pants: '#fde68a',
+      boot: '#5c3a21',
+      belt: '#78350f',
+      hair: '#451a03',
+      hairStyle: 'parted',
+      hat: null,
+      tunic: true,
+    },
+    civC: {
+      skin: SKIN.light,
+      shirt: '#dbeafe',
+      sash: '#15803d',
+      sleeve: SKIN.light,
+      cuff: null,
+      pants: '#bfdbfe',
+      boot: '#78350f',
+      belt: '#78350f',
+      hair: '#27272a',
+      hairStyle: 'short',
+      hat: null,
+      tunic: true,
+    },
+    workA: {
+      skin: SKIN.tan,
+      shirt: '#d6c7b2',
+      overalls: '#854d0e',
+      sleeve: SKIN.tan,
+      cuff: null,
+      pants: '#78350f',
+      boot: '#3f2e21',
+      belt: '#451a03',
+      hair: '#3f2e21',
+      hairStyle: 'short',
+      hat: 'cap',
+      hatColor: '#92400e',
+      tunic: true,
+    },
+    workB: {
+      skin: SKIN.warm,
+      shirt: '#cbd5e1',
+      overalls: '#475569',
+      sleeve: SKIN.warm,
+      cuff: null,
+      pants: '#334155',
+      boot: '#18181b',
+      belt: '#18181b',
+      hair: '#27272a',
+      hairStyle: 'parted',
+      hat: null,
+      tunic: true,
+    },
     engineer: {
       skin: SKIN.warm,
       shirt: '#f97316',
@@ -609,22 +724,87 @@
   // 4. Main Character Renderer: T.castFront(p, outfitKey, opts)
   // ---------------------------------------------------------------------------
 
+  function headCenter(seed = 3) {
+    return 255 + ((seed * 13) % 10);
+  }
+
+  function helmetCard(p) {
+    p.withTransform(() => {
+      // Red horsehair crest
+      p.ellipse(0, -68, 74, 34, 0, '#dc2626', INK, 6);
+      // Bronze/iron dome & brow band
+      p.ellipse(0, -14, 92, 48, 0, '#64748b', INK, 6);
+      p.roundRect(-102, -2, 204, 16, 6, '#eab308', INK, 5);
+      // Cheek guards
+      p.poly([[-86, 12], [-64, 12], [-68, 76], [-88, 64]], '#64748b', INK, 5);
+      p.poly([[86, 12], [64, 12], [68, 76], [88, 64]], '#64748b', INK, 5);
+    }, { x: 300, y: 500 });
+  }
+
+  function resolveArmGesture(side, gesture, rig, lift = 0) {
+    const isL = side === 'L';
+    const sh = isL ? rig.shoulderL : rig.shoulderR;
+    const dir = isL ? -1 : 1;
+    switch (gesture) {
+      case 'shield':
+        return [sh.x + dir * 24, sh.y + 92];
+      case 'hip':
+        return [rig.pelvis.x + dir * 82, rig.pelvis.y - 6];
+      case 'belly':
+        return [rig.pelvis.x + dir * 26, rig.pelvis.y - 44];
+      case 'point':
+        return [sh.x + dir * 135, sh.y + 18];
+      case 'thumb':
+        return [sh.x + dir * 95, sh.y - 26];
+      case 'temple':
+        return [rig.head.x + dir * 86, rig.head.y - 12];
+      case 'cheek':
+        return [rig.head.x + dir * 56, rig.head.y + 34];
+      case 'reach':
+        return [sh.x + dir * 110, rig.head.y - 30 - lift * 75];
+      default:
+        return [sh.x + dir * 34, sh.y + 176 - lift * 95];
+    }
+  }
+
   function castFront(p, outfitKey = 'worker', opts = {}) {
     const cfg = Object.assign({}, OUTFITS[outfitKey] || OUTFITS.worker, opts.palette || {});
+    if (opts.nohelmet) cfg.hat = null;
     const skin = opts.skin || cfg.skin || SKIN.warm;
-    const yaw = clamp(opts.headYaw ?? 0, -1, 1);
+    const facing = opts.facing === -1 ? -1 : 1;
+    const yaw = clamp(opts.headYaw ?? (opts.look ? opts.look * 0.45 : 0), -1, 1);
+    const leanRad = opts.torsoLean ?? (opts.tilt ? (opts.tilt * Math.PI) / 180 : 0);
+    const headTiltRad = leanRad * 0.45 + (opts.headTilt ? (opts.headTilt * Math.PI) / 180 : 0);
+    const poseMode = opts.poseMode || (opts.step !== undefined ? 'stride' : 'stand');
+    const bobPx = (opts.bob || 0) * 420;
 
-    // Pre-solve default rig to anchor prop wrists if needed
-    const baseRig = T.computeRig(opts);
+    // Pre-solve default rig to anchor prop or gesture wrists
+    const baseRig = T.computeRig(Object.assign({}, opts, { poseMode, torsoLean: leanRad, headYaw: yaw }));
     const propSpec = opts.prop ? PROP_GRIPS[opts.prop] : null;
     const propWrists = propSpec ? propSpec.wrists(baseRig) : {};
+    const gestL = opts.L ? resolveArmGesture('L', opts.L, baseRig, opts.lift || 0) : null;
+    const gestR = opts.R ? resolveArmGesture('R', opts.R, baseRig, opts.lift || 0) : null;
 
     const rig = T.computeRig(
       Object.assign({}, opts, {
-        wristL: opts.wristL || propWrists.wristL,
-        wristR: opts.wristR || propWrists.wristR,
+        poseMode,
+        torsoLean: leanRad,
+        headYaw: yaw,
+        wristL: opts.wristL || propWrists.wristL || gestL,
+        wristR: opts.wristR || propWrists.wristR || gestR,
       })
     );
+    if (bobPx) {
+      rig.pelvis.y -= bobPx;
+      rig.neck.y -= bobPx;
+      rig.head.y -= bobPx;
+      rig.shoulderL.y -= bobPx;
+      rig.shoulderR.y -= bobPx;
+      rig.elbowL.y -= bobPx;
+      rig.elbowR.y -= bobPx;
+      rig.wristL.y -= bobPx;
+      rig.wristR.y -= bobPx;
+    }
 
     // 1. Ground contact shadow
     p.ellipse(300, rig.groundY + 6, 108, 18, 0, 'rgba(24, 24, 27, 0.22)', null, 0);
@@ -684,10 +864,10 @@
       x: rig.head.x,
       y: rig.head.y,
       yaw,
-      tilt: rig.lean * 0.45,
+      tilt: headTiltRad,
       expr: opts.expr || 'neutral',
-      blink: Boolean(opts.blink),
-      lookX: opts.lookX || 0,
+      blink: opts.blink ?? false,
+      lookX: opts.lookX ?? opts.look ?? 0,
       lookY: opts.lookY || 0,
       browTilt: opts.browTilt || 0,
       mouthOpen: opts.mouthOpen || 0,
@@ -742,6 +922,28 @@
       grip: Boolean(propSpec && propSpec.gripR),
     });
 
+    // Optional Roman scutum shield when L === 'shield'
+    if (opts.L === 'shield') {
+      p.withTransform(() => {
+        p.roundRect(-54, -95, 108, 190, 22, '#991b1b', INK, 6.5);
+        p.roundRect(-42, -83, 84, 166, 16, null, '#eab308', 4);
+        p.circle(0, 0, 22, '#eab308', INK, 5);
+      }, { x: rig.wristL.x - 16, y: rig.wristL.y + 10 });
+    }
+
+    // Optional cobwebs for ancient/sleeping character (opts.web)
+    if (opts.web) {
+      p.curve(rig.head.x + 52, rig.head.y - 36, rig.shoulderR.x + 36, rig.shoulderR.y - 18, rig.shoulderR.x + 12, rig.shoulderR.y + 42, 'rgba(241,245,249,0.85)', 3.5);
+      p.curve(rig.head.x + 44, rig.head.y - 16, rig.shoulderR.x + 22, rig.shoulderR.y, rig.shoulderR.x + 4, rig.shoulderR.y + 24, 'rgba(241,245,249,0.75)', 2.5);
+    }
+
+    // Optional dizzy finger-swirl indicator (opts.swirl)
+    if (typeof opts.swirl === 'number') {
+      const sx = rig.wristL.x;
+      const sy = rig.wristL.y - 24;
+      p.ellipse(sx + Math.cos(opts.swirl) * 14, sy + Math.sin(opts.swirl) * 7, 16, 8, 0, null, INK, 4);
+    }
+
     // 6. Comic Reaction Overlay ('steam' | 'sweat' | 'shock' | 'anger')
     if (opts.reaction) {
       T.drawReactions(p, opts.reaction, {
@@ -757,6 +959,8 @@
   // Export onto window.T
   T.OUTFITS = OUTFITS;
   T.PROPS = Object.keys(PROP_GRIPS);
+  T.headCenter = headCenter;
+  T.helmetCard = helmetCard;
   T.castFront = castFront;
   T.romanFront = castFront; // Legacy alias
 

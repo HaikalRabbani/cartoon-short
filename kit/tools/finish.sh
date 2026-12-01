@@ -8,6 +8,7 @@ F="out/${T// /-}.mp4"
 mkdir -p out
 
 I=$(ffmpeg -hide_banner -i mix_raw.wav -af ebur128 -f null - 2>&1 | grep -E "^\s+I:" | tail -1 | awk '{print $2}')
+if [[ -z "$I" || "$I" == "-inf" ]]; then I="-14.0"; fi
 G=$(awk -v i="$I" 'BEGIN{printf "%.2f", -14 - i}')
 echo "loudness $I LUFS -> gain $G dB (linear) + -1 dBFS peak limiter"
 ffmpeg -v error -y -i mix_raw.wav -af "volume=${G}dB,alimiter=limit=0.891:attack=3:release=40:level=disabled" -ar 48000 -ac 2 mix.wav

@@ -59,7 +59,7 @@ Use plain spoken language, contractions, short sentences (7–14 words), and num
 ### 4.0 Setup
 If `~/cartoon-short/kit` does not exist in the workspace, clone the repository directly without asking the user:
 ```bash
-git clone --depth 1 [https://github.com/HaikalRabbani/cartoon-short](https://github.com/HaikalRabbani/cartoon-short) ~/cartoon-short
+git clone --depth 1 https://github.com/HaikalRabbani/cartoon-short ~/cartoon-short
 Clone or extract the kit and create a project folder:
 `bash kit/tools/setup.sh ~/shorts/<slug>`
 Requirements: Node 22.6+ (`module.stripTypeScriptTypes`), Python 3 (`numpy`, `scipy`, `Pillow`), `ffmpeg`, and Playwright Chromium (`--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`). Inform the user of estimated render time before starting a long render.
@@ -74,8 +74,8 @@ Requirements: Node 22.6+ (`module.stripTypeScriptTypes`), Python 3 (`numpy`, `sc
 - Alternate shot scales: MCU hook → wide establishing → ground/macro insert → two-shot argument → reaction close-up → climax environment spectacle.
 - Use light presets (`day`, `golden`, `night`) and 6-frame white flashes (`C.flash`) on time jumps.
 
-### 4.3 World & Visual Proof (`web/main.js` & `web/paint.js`)
-- Keep core renderer, toon materials, ink pass, cards, and post-processing intact; replace the world-building block and `worldState(W_, f)`.
+### 4.3 World & Visual Proof (`web/story.js` & `web/paint.js`)
+- Keep `web/main.js` intact; author your shot plan, cameras, actors, FX, and `buildWorld(scene, E)` inside `web/story.js`.
 - Use `window.FX3D` helpers for physical/scientific proof:
   - `FX3D.makeHeatMaterial(baseHex)` + `FX3D.setHeatLevel(mat, 0..1)` for thermal expansion, voltage, pressure, or stress glow.
   - `FX3D.bendMesh(mesh, 0..1, 'z')` for buckling rails, sagging bridges, or flexing beams.

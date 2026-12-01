@@ -54,8 +54,10 @@
   class Pen {
     constructor(ctx, inkColor = INK, lineWidth = DEFAULT_LINE) {
       this.ctx = ctx;
+      this.g = ctx;
       this.ink = inkColor;
       this.lw = lineWidth;
+      this.ol = lineWidth;
       this.ctx.lineJoin = 'round';
       this.ctx.lineCap = 'round';
     }
@@ -74,17 +76,26 @@
       c.restore();
     }
 
-    paint(fill, stroke = this.ink, lw = this.lw) {
+    paint(fill, stroke = this.ink, lw = this.ol) {
       const c = this.ctx;
       if (fill) {
         c.fillStyle = fill;
         c.fill();
       }
-      if (stroke && lw > 0) {
+      if (stroke && lw > 0 && this.ol !== 0) {
         c.strokeStyle = stroke;
         c.lineWidth = lw;
         c.stroke();
       }
+    }
+
+    ell(x, y, rx, ry, fill, strokeW = this.ol, a0 = 0, a1 = 360, rotDeg = 0) {
+      const c = this.ctx;
+      c.beginPath();
+      c.ellipse(x, y, rx, ry, (rotDeg * Math.PI) / 180, (a0 * Math.PI) / 180, (a1 * Math.PI) / 180);
+      if (Math.abs(a1 - a0) >= 359.9) c.closePath();
+      this.paint(fill, strokeW > 0 ? this.ink : null, strokeW);
+      return this;
     }
 
     circle(x, y, r, fill, stroke = this.ink, lw = this.lw) {
@@ -507,17 +518,19 @@
       const rightEyeX = faceOffsetX + eyeSpacing;
 
       const isShock = expr === 'shock';
-      const isAngry = expr === 'angry' || expr === 'shout';
-      const isWorried = expr === 'worried';
-      const isHappy = expr === 'happy' || expr === 'smug';
+      const isAngry = expr === 'angry' || expr === 'shout' || expr === 'stern' || expr === 'stubborn';
+      const isWorried = expr === 'worried' || expr === 'nervous';
+      const isHappy = expr === 'happy' || expr === 'smug' || expr === 'grin' || expr === 'smile' || expr === 'laugh';
+      const isSquint = expr === 'squint' || expr === 'snore';
 
       const eyeR = isShock ? 17 : 13.5;
 
       // Eyes
       [leftEyeX, rightEyeX].forEach((ex, idx) => {
         const side = idx === 0 ? -1 : 1;
-        if (blink) {
-          p.curve(ex - 13, eyeY, ex, eyeY + 8, ex + 13, eyeY, INK, 5.5);
+        const shut = typeof blink === 'number' ? blink >= 0.45 : Boolean(blink);
+        if (shut || isSquint) {
+          p.curve(ex - 13, eyeY, ex, eyeY + (expr === 'laugh' ? -7 : 8), ex + 13, eyeY, INK, 5.5);
           return;
         }
 
@@ -555,7 +568,7 @@
       const mouthX = faceOffsetX;
       const mouthY = 46;
       const openAmt = clamp(
-        mouthOpen || (expr === 'shout' ? 1 : expr === 'shock' ? 0.85 : 0),
+        mouthOpen || (expr === 'shout' ? 1 : expr === 'shock' ? 0.85 : expr === 'laugh' ? 0.78 : expr === 'snore' ? 0.55 : 0),
         0,
         1
       );
@@ -644,6 +657,234 @@
     }
   }
 
+
+  // ---------------------------------------------------------------------------
+  // 5b. 2D Cartoon FX Primitives (Clouds, Leaves, Puffs, Dust, Creaks, Splashes)
+  // ---------------------------------------------------------------------------
+
+  function fxCloud(p, seed = 1) {
+    const blobs = [
+      [150, 190, 80],
+      [250, 150, 105],
+      [360, 160, 95],
+      [450, 195, 70],
+      [300, 210, 90],
+    ];
+    for (const [x, y, r] of blobs) {
+      p.circle(x + ((seed * 37) % 20) - 10, y, r, '#ffffff', null, 0);
+    }
+    p.ellipse(300, 235, 230, 42, 0, '#ffffff', null, 0);
+  }
+
+  function fxLeaf(p, col = '#d9822b') {
+    p.withTransform(() => {
+      const c = p.ctx;
+      c.beginPath();
+      c.moveTo(0, -140);
+      c.quadraticCurveTo(115, -40, 0, 140);
+      c.quadraticCurveTo(-115, -40, 0, -140);
+      c.closePath();
+      p.paint(col, INK, 12);
+      p.line(0, -110, 0, 155, INK, 9);
+      p.line(0, -35, 48, -75, INK, 6);
+      p.line(0, 20, -52, -20, INK, 6);
+    }, { x: 300, y: 500 });
+  }
+
+  function fxPuff(p, t = 0.5) {
+    const u = clamp(t, 0, 1);
+    for (let i = 0; i < 5; i++) {
+      const a = ((160 + i * 55) * Math.PI) / 180;
+      const d = 40 + 70 * u;
+      const r = (34 + 20 * (i % 2)) * (1 - 0.6 * u);
+      p.circle(150 + d * Math.cos(a), 180 + d * 0.45 * Math.sin(a), Math.max(4, r), `rgba(238,225,205,${(1 - u).toFixed(3)})`, null, 0);
+    }
+  }
+
+  function fxDust(p, t = 0.5, col = '#f2d6b4') {
+    const u = clamp(t, 0, 1);
+    const alpha = Math.max(0, 1 - u * 0.85);
+    const puffs = [
+      [300, 560, 130],
+      [210, 590, 105],
+      [395, 585, 115],
+      [255, 500, 95],
+      [350, 495, 100],
+    ];
+    p.ctx.save();
+    p.ctx.globalAlpha = alpha;
+    for (const [bx, by, br] of puffs) {
+      const spread = 1 + u * 0.65;
+      p.circle(300 + (bx - 300) * spread, by - u * 95, br * (0.65 + u * 0.45), col, null, 0);
+    }
+    p.ctx.restore();
+  }
+
+  function fxZ(p, t = 0.5) {
+    const u = clamp(t, 0, 1);
+    const c = p.ctx;
+    c.save();
+    c.strokeStyle = INK;
+    c.fillStyle = '#e0f2fe';
+    c.lineWidth = 8;
+    for (let i = 0; i < 3; i++) {
+      const ph = (u + i * 0.33) % 1;
+      const x = 250 + i * 55 + Math.sin(ph * Math.PI * 2) * 18;
+      const y = 620 - ph * 260;
+      const s = 24 + ph * 26;
+      c.globalAlpha = Math.sin(ph * Math.PI);
+      c.font = `900 ${Math.round(s * 2.2)}px "Arial Black", sans-serif`;
+      c.fillText('Z', x, y);
+      c.strokeText('Z', x, y);
+    }
+    c.restore();
+  }
+
+  function fxCreak(p, t = 0.5) {
+    const j = 6 * Math.sin(t * 40);
+    for (const a of [-30, 0, 30]) {
+      const b = ((a - 90) * Math.PI) / 180;
+      p.poly([
+        [150 + 70 * Math.cos(b) + j, 230 + 70 * Math.sin(b)],
+        [150 + 100 * Math.cos(b) + 10 + j, 230 + 100 * Math.sin(b)],
+        [150 + 130 * Math.cos(b) + j, 230 + 130 * Math.sin(b)],
+      ], null, INK, 10, false);
+    }
+  }
+
+  function fxDrip(p) {
+    const c = p.ctx;
+    c.beginPath();
+    c.moveTo(300, 360);
+    c.quadraticCurveTo(370, 500, 300, 560);
+    c.quadraticCurveTo(230, 500, 300, 360);
+    c.closePath();
+    p.paint('#7dd3fc', INK, 10);
+    p.ellipse(282, 490, 10, 22, -0.2, '#ffffff', null, 0);
+  }
+
+  function fxSplash(p, t = 0.5) {
+    const u = clamp(t, 0, 1);
+    const c = 400;
+    const size = 800;
+    const rise = Math.sin(Math.min(1, u * 1.3) * Math.PI);
+    const blue = '#bfe8ff';
+    const deep = '#6cc0f0';
+    if (rise > 0.02) {
+      const pts = [];
+      for (let i = 0; i < 19; i++) {
+        const h = (i % 2 ? 260 : 130) * rise * (0.7 + 0.3 * Math.sin(i * 1.7));
+        pts.push([c - 330 + (660 * i) / 18, size - 120 - h]);
+      }
+      p.poly([...pts, [c + 330, size - 90], [c - 330, size - 90]], blue, INK, 10);
+      p.ellipse(c, size - 100, 360, 46, 0, deep, INK, 10);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = ((200 + i * 18) * Math.PI) / 180;
+      const d = 120 + 380 * u;
+      const y = size - 160 + d * Math.sin(a) + 520 * u * u;
+      const r = 26 * (1 - u) + 6;
+      if (u > 0.08 && y < size - 40) {
+        p.ellipse(c + d * Math.cos(a), y, r, r * 1.25, 0, blue, INK, 7);
+      }
+    }
+  }
+
+  function fxNote(p, kind = 0, col = '#1f2a44') {
+    p.ellipse(70, 200, 46, 34, -0.35, col, INK, 8);
+    p.line(110, 190, 110, 40, INK, 14);
+    if (kind === 0) {
+      p.poly([[110, 40], [170, 70], [170, 110], [110, 82]], col, INK, 8);
+    } else {
+      p.ellipse(150, 170, 40, 30, -0.35, col, INK, 8);
+      p.line(186, 160, 186, 20, INK, 14);
+      p.poly([[110, 40], [186, 20], [186, 50], [110, 70]], col, INK, 8);
+    }
+  }
+
+  function fxBurst(p, t = 0.5, col = '#fff3b0', rays = 10, r0 = 40, r1 = 230) {
+    const c = 250;
+    const e = 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    for (let i = 0; i < rays; i++) {
+      const a = ((i * 360) / rays + 7 * (i % 2)) * (Math.PI / 180);
+      const ra = r0 + (r1 - r0) * e * (0.75 + 0.25 * (i % 2));
+      p.poly([
+        [c + r0 * 0.5 * Math.cos(a + 0.18), c + r0 * 0.5 * Math.sin(a + 0.18)],
+        [c + ra * Math.cos(a), c + ra * Math.sin(a)],
+        [c + r0 * 0.5 * Math.cos(a - 0.18), c + r0 * 0.5 * Math.sin(a - 0.18)],
+      ], col, INK, Math.max(3, 8 * (1 - t)));
+    }
+    if (t < 0.5) p.circle(c, c, r0 * (1.4 - t), '#ffffff', INK, 8);
+  }
+
+  function fxStars(p, t = 0) {
+    for (let i = 0; i < 4; i++) {
+      const a = t * Math.PI * 2 + (i * Math.PI) / 2;
+      const x = 210 + 150 * Math.cos(a);
+      const y = 110 + 40 * Math.sin(a);
+      const pts = [];
+      for (let k = 0; k < 10; k++) {
+        const r = k % 2 ? 14 : 34;
+        const b = ((k * 36 - 90) * Math.PI) / 180;
+        pts.push([x + r * Math.cos(b), y + r * Math.sin(b)]);
+      }
+      p.poly(pts, '#ffd84a', INK, 6);
+    }
+  }
+
+  function fxRing(p, t = 0.5) {
+    const g = p.ctx;
+    for (let k = 0; k < 3; k++) {
+      const u = t - k * 0.22;
+      if (u <= 0 || u >= 1) continue;
+      g.beginPath();
+      g.ellipse(300, 300, 60 + 230 * u, 60 + 230 * u, 0, 0, Math.PI * 2);
+      g.strokeStyle = k === 0 ? '#f6fcff' : '#cfe8fa';
+      g.lineWidth = 9 * (1 - u) + 3;
+      g.stroke();
+    }
+  }
+
+  function fxSign(p) {
+    p.roundRect(14, 14, 672, 492, 40, '#f6ecd2', INK, 14);
+    p.roundRect(70, 352, 560, 32, 8, '#8a5a3a', INK, 9);
+    p.line(96, 70, 604, 452, '#d42f2f', 36);
+    p.line(604, 70, 96, 452, '#d42f2f', 36);
+  }
+
+  function fxPlank(p) {
+    p.roundRect(14, 30, 292, 48, 10, '#a8744a', INK, 9);
+    p.line(40, 46, 270, 50, '#7d5234', 4);
+    p.circle(36, 54, 5, INK, null, 0);
+    p.circle(284, 54, 5, INK, null, 0);
+  }
+
+  function fxDrum(p) {
+    p.roundRect(40, 70, 180, 120, 16, '#f1ece0', INK, 9);
+    p.roundRect(32, 58, 196, 28, 12, '#c9373a', INK, 8);
+    p.roundRect(32, 176, 196, 28, 12, '#c9373a', INK, 8);
+    p.ellipse(130, 58, 98, 18, 0, '#f7f3ea', INK, 8);
+  }
+
+  function fxBlob(p, col = '#20141e') {
+    const g = p.ctx;
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 128, 128);
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, col);
+    gr.addColorStop(1, '#ffffff');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+  }
+
+  function fxShadow(p, col = '#20141e') {
+    fxBlob(p, col);
+  }
+
+  function fxContact(p, col = '#20141e') {
+    fxBlob(p, col);
+  }
+
   // ---------------------------------------------------------------------------
   // 6. Three.js Card Builder (600x1000 px -> 1.35 m x 2.25 m World Mesh)
   // ---------------------------------------------------------------------------
@@ -727,6 +968,24 @@
     headBlob,
     drawFace,
     drawReactions,
+    fxCloud,
+    fxLeaf,
+    fxPuff,
+    fxDust,
+    fxZ,
+    fxCreak,
+    fxDrip,
+    fxSplash,
+    fxNote,
+    fxBurst,
+    fxStars,
+    fxRing,
+    fxSign,
+    fxPlank,
+    fxDrum,
+    fxBlob,
+    fxShadow,
+    fxContact,
     makeCard,
   });
 

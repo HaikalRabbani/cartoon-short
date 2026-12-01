@@ -1,8 +1,13 @@
 import * as THREE from './lib/three.module.js';
-import * as T from './toon.js';
-import * as P from './paint.js';
-import * as STORY from './story.js';
+window.THREE = THREE;
+await import('./paint.js');
+await import('./motion.js');
+await import('./toon.js');
+const STORY = await import('./story.js');
 
+const P = window.P;
+const T = window.T;
+const MOTION = window.M || {};
 const { SHOTS, TOTAL, shotAt, camAt, dofAt, lightFor, actorsAt, worldAt, fxAt } = STORY;
 
 const W = 1080, H = 1920;
@@ -316,9 +321,71 @@ const clouds = [];
   }
 }
 
+// ---------- 3b. Universal FX3D Visual Proof Helpers ----------
+const FX3D = {
+  makeHeatMaterial(baseHex = '#64748b', hotHex = '#ff4d00', liftK = 1) {
+    const mat = twoTone(new THREE.MeshLambertMaterial({ color: baseHex }), liftK);
+    mat.userData.baseColor = new THREE.Color(baseHex);
+    mat.userData.hotColor = new THREE.Color(hotHex);
+    mat.userData.heatLevel = 0;
+    return mat;
+  },
+  setHeatLevel(target, level = 0) {
+    const mat = target && target.isMesh ? target.material : target;
+    if (!mat || !mat.color) return;
+    const t = Math.max(0, Math.min(1, level));
+    const base = mat.userData.baseColor || (mat.userData.baseColor = mat.color.clone());
+    const hot = mat.userData.hotColor || (mat.userData.hotColor = new THREE.Color('#ff4d00'));
+    mat.color.copy(base).lerp(hot, t);
+    if (t > 0.65) {
+      mat.color.lerp(new THREE.Color('#ffe066'), (t - 0.65) / 0.35 * 0.45);
+    }
+    mat.userData.heatLevel = t;
+  },
+  bendMesh(target, amountOrAxis = 0, axisOrAngle = 'z', maxAngleRad = 0.65) {
+    if (target && target.isBufferGeometry) {
+      return bendMesh(target, typeof amountOrAxis === 'string' ? amountOrAxis : 'x', typeof axisOrAngle === 'number' ? axisOrAngle : 0.5);
+    }
+    if (!target || !target.isMesh || !target.geometry) return target;
+    const geo = target.geometry;
+    const pos = geo.attributes.position;
+    if (!target.userData._origPos) {
+      target.userData._origPos = new Float32Array(pos.array);
+    }
+    pos.array.set(target.userData._origPos);
+    const amount = typeof amountOrAxis === 'number' ? amountOrAxis : 0;
+    const axis = typeof axisOrAngle === 'string' ? axisOrAngle : 'z';
+    const angleRad = amount * maxAngleRad;
+    if (Math.abs(angleRad) > 1e-4) {
+      bendMesh(geo, axis, angleRad);
+    } else {
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+    }
+    return target;
+  },
+  createDiegeticPlane(canvas, w = 2.0, h = null, opts = {}) {
+    const aspect = canvas && canvas.width && canvas.height ? canvas.height / canvas.width : 1;
+    const planeH = h ?? w * aspect;
+    const tex = P.tex(canvas, 1, 1);
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    const mat = opts.unlit
+      ? new THREE.MeshBasicMaterial({ map: tex, transparent: Boolean(opts.transparent), side: THREE.DoubleSide })
+      : toon({ map: tex, transparent: Boolean(opts.transparent), side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, planeH), mat);
+    mesh.castShadow = opts.cast ?? true;
+    mesh.receiveShadow = opts.receive ?? true;
+    mesh.userData.canvas = canvas;
+    mesh.userData.texture = tex;
+    mesh.userData.updateCanvas = () => { tex.needsUpdate = true; };
+    return mesh;
+  },
+};
+window.FX3D = FX3D;
+
 // ---------- 5. World Delegation (built in story.js via buildWorld) ----------
 const E = {
-  THREE, T, P, M, add, box, tbox, bendMesh, toon, twoTone, texM, glowMat,
+  THREE, T, P, M, MOTION, FX3D, add, box, tbox, bendMesh, toon, twoTone, texM, glowMat,
   makeWater, diegeticSign, rx,
   setCloudsVisible: (v) => clouds.forEach((c) => (c.visible = v)),
 };

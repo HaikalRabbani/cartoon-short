@@ -59,7 +59,9 @@ def align(script, segs):
     phrases = [p.strip() for p in raw if p.strip()]
     P, S = len(phrases), len(segs)
     syl = [sum(syll(w) for w in p.split()) for p in phrases]
-    tot_syl = sum(syl); tot_dur = sum(e - s for s, e in segs); rate = tot_syl / tot_dur
+    if not segs:
+        segs = [[0.0, max(1.0, sum(syl) / 3.5)]]
+    tot_syl = max(1, sum(syl)); tot_dur = max(0.1, sum(e - s for s, e in segs)); rate = tot_syl / tot_dur
     import functools
     INF = 1e9
     # dp over (phrase i, segment j): segment j holds phrases [i..k); a phrase may also span several segments (merge)

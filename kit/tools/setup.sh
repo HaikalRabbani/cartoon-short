@@ -10,7 +10,6 @@ if [[ $# -lt 1 || -z "${1:-}" ]]; then
   exit 1
 fi
 
-# Expand leading ~ if passed inside quotes
 RAW_TARGET="${1/#\~/$HOME}"
 mkdir -p "$RAW_TARGET"
 PROJ_DIR="$(cd "$RAW_TARGET" && pwd)"
@@ -25,36 +24,26 @@ echo "==> Initializing cartoon-short project at: $PROJ_DIR"
 mkdir -p "$PROJ_DIR"/{web/lib,work,stills,frames,out}
 mkdir -p "$VENDOR_DIR"
 
-# 2. Provision Three.js r160 (cached in kit/vendor/ for offline/fast reuse)
+# 2. Provision Three.js r160 (prefer bundled vendor/three.module.js; fetch only if absent)
 THREE_VER="0.160.0"
-THREE_MIN="$VENDOR_DIR/three.min.js"
 THREE_MOD="$VENDOR_DIR/three.module.js"
 
-if [[ ! -s "$THREE_MIN" ]]; then
-  echo "==> Caching Three.js v${THREE_VER} (three.min.js)..."
+if [[ ! -s "$THREE_MOD" ]]; then
+  echo "==> Caching Three.js v${THREE_VER} (three.module.js)..."
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "https://unpkg.com/three@${THREE_VER}/build/three.min.js" -o "$THREE_MIN"
+    curl -fsSL "https://unpkg.com/three@${THREE_VER}/build/three.module.js" -o "$THREE_MOD"
   elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$THREE_MIN" "https://unpkg.com/three@${THREE_VER}/build/three.min.js"
+    wget -qO "$THREE_MOD" "https://unpkg.com/three@${THREE_VER}/build/three.module.js"
   else
-    echo "[ERROR] Neither curl nor wget found to fetch Three.js." >&2
+    echo "[ERROR] three.module.js missing and neither curl nor wget found." >&2
     exit 1
   fi
 fi
 
-if [[ ! -s "$THREE_MOD" ]]; then
-  if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "https://unpkg.com/three@${THREE_VER}/build/three.module.js" -o "$THREE_MOD" || true
-  elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$THREE_MOD" "https://unpkg.com/three@${THREE_VER}/build/three.module.js" || true
-  fi
-fi
-
-cp "$THREE_MIN" "$PROJ_DIR/web/lib/three.min.js"
-[[ -s "$THREE_MOD" ]] && cp "$THREE_MOD" "$PROJ_DIR/web/lib/three.module.js"
+cp "$THREE_MOD" "$PROJ_DIR/web/lib/three.module.js"
 
 # 3. Copy engine modules & build concatenated web/toon.js
-ENGINE_FILES=(main.js paint.js motion.js toonbase.js roman.js)
+ENGINE_FILES=(main.js paint.js motion.js toonbase.js roman.js story.js)
 for f in "${ENGINE_FILES[@]}"; do
   if [[ -f "$KIT_DIR/engine/$f" ]]; then
     cp "$KIT_DIR/engine/$f" "$PROJ_DIR/web/$f"
@@ -71,43 +60,12 @@ else
   exit 1
 fi
 
-# 4. Copy or generate deterministic 1080x1920 web/index.html
+# 4. Copy deterministic 1080x1920 web/index.html
 if [[ -f "$KIT_DIR/engine/index.html" ]]; then
   cp "$KIT_DIR/engine/index.html" "$PROJ_DIR/web/index.html"
-elif [[ -f "$KIT_DIR/index.html" ]]; then
-  cp "$KIT_DIR/index.html" "$PROJ_DIR/web/index.html"
 else
-  cat > "$PROJ_DIR/web/index.html" <<'EOF'
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
-  <title>cartoon-short</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 1080px;
-      height: 1920px;
-      overflow: hidden;
-      background: #0f172a;
-    }
-    canvas {
-      display: block;
-      width: 1080px;
-      height: 1920px;
-    }
-  </style>
-</head>
-<body>
-  <script src="lib/three.min.js"></script>
-  <script src="paint.js"></script>
-  <script src="motion.js"></script>
-  <script src="toon.js"></script>
-  <script src="main.js"></script>
-</body>
-</html>
-EOF
+  echo "[ERROR] Missing $KIT_DIR/engine/index.html" >&2
+  exit 1
 fi
 
 # 5. Copy pipeline runner tools into project root (excluding setup.sh)

@@ -362,8 +362,8 @@
     }));
   }
 
-  function plaster(opts) {
-    const o = normOpts(opts, { size: 512, seed: 55, base: '#efe4cf', cracks: 4 });
+  function plaster(opts, cracksArg) {
+    const o = normOpts(opts, { size: 512, seed: 55, base: '#efe4cf', cracks: typeof cracksArg === 'number' ? cracksArg : 4 });
     const s = o.size;
     const rng = mulberry32(o.seed);
     const { canvas, ctx } = makeCanvas(s, s);
@@ -1227,6 +1227,180 @@
     return canvas;
   }
 
+
+  // ---------------------------------------------------------------------------
+  // 4b. World Engine Texture & Shading Helpers (used by main.js & story.js)
+  // ---------------------------------------------------------------------------
+
+  function tex(canvas, rx = 1, ry = 1) {
+    if (!global.THREE) return canvas;
+    const t = new global.THREE.CanvasTexture(canvas);
+    t.wrapS = global.THREE.RepeatWrapping;
+    t.wrapT = global.THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    if (global.THREE.SRGBColorSpace) {
+      t.colorSpace = global.THREE.SRGBColorSpace;
+    }
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  function radial(rgb = '20,14,30', alpha = 0.65, size = 128) {
+    const { canvas, ctx } = makeCanvas(size, size);
+    const half = size * 0.5;
+    const gr = ctx.createRadialGradient(half, half, 0, half, half, half);
+    gr.addColorStop(0, `rgba(${rgb},${alpha})`);
+    gr.addColorStop(0.55, `rgba(${rgb},${(alpha * 0.55).toFixed(3)})`);
+    gr.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, size, size);
+    return canvas;
+  }
+
+  function planks(opts) {
+    const o = normOpts(opts, { size: 512, seed: 12, base: '#b87b44', planks: 7, vertical: false });
+    return wood(o);
+  }
+
+  function beam(opts, tintRgb) {
+    const o = normOpts(opts, { size: 256, seed: 24, base: '#8c5a32' });
+    const s = o.size;
+    const rng = mulberry32(o.seed);
+    const { canvas, ctx } = makeCanvas(s, s);
+
+    let baseCol = o.base;
+    if (Array.isArray(tintRgb) && tintRgb.length >= 3) {
+      baseCol = `rgb(${clamp(Math.round(tintRgb[0] * 2.2), 20, 220)},${clamp(Math.round(tintRgb[1] * 2.2), 20, 220)},${clamp(Math.round(tintRgb[2] * 2.2), 20, 220)})`;
+    }
+    ctx.fillStyle = baseCol;
+    ctx.fillRect(0, 0, s, s);
+
+    // Long wood fibers
+    for (let i = 0; i < 28; i++) {
+      const y = rng() * s;
+      ctx.strokeStyle = rng() > 0.4 ? 'rgba(20,14,10,0.22)' : 'rgba(255,235,205,0.12)';
+      ctx.lineWidth = 1.4 + rng() * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(s * 0.33, y + (rng() - 0.5) * 14, s * 0.66, y + (rng() - 0.5) * 14, s, y);
+      ctx.stroke();
+    }
+
+    // Ink edge borders
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, s - 3, s - 3);
+    addBrushGrain(ctx, s, s, rng, { strokes: 45, specks: 65 });
+    return canvas;
+  }
+
+  function rotten(opts) {
+    const o = normOpts(opts, { size: 512, seed: 40, base: '#4a3728' });
+    const s = o.size;
+    const rng = mulberry32(o.seed);
+    const { canvas, ctx } = makeCanvas(s, s);
+
+    ctx.fillStyle = o.base;
+    ctx.fillRect(0, 0, s, s);
+
+    // Decaying dark streaks and damp blotches
+    for (let i = 0; i < 42; i++) {
+      ctx.fillStyle = rng() > 0.45 ? 'rgba(18, 22, 16, 0.35)' : 'rgba(92, 108, 64, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(rng() * s, rng() * s, 14 + rng() * 48, 6 + rng() * 18, (rng() - 0.5) * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Deep splinters & rot fissures
+    for (let c = 0; c < 18; c++) {
+      let x = rng() * s;
+      let y = rng() * s;
+      ctx.strokeStyle = '#14100d';
+      ctx.lineWidth = 2.5 + rng() * 3;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let step = 0; step < 5; step++) {
+        x += 18 + rng() * 36;
+        y += (rng() - 0.5) * 16;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // Wormholes
+    for (let h = 0; h < 24; h++) {
+      ctx.fillStyle = '#0f0d0b';
+      ctx.beginPath();
+      ctx.arc(rng() * s, rng() * s, 2 + rng() * 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    addBrushGrain(ctx, s, s, rng, { strokes: 90, specks: 160, darkAlpha: 0.12 });
+    return canvas;
+  }
+
+  function mossy(baseCanvas, seed = 5, amount = 1.0) {
+    const w = (baseCanvas && baseCanvas.width) || 512;
+    const h = (baseCanvas && baseCanvas.height) || 512;
+    const rng = mulberry32(seed);
+    const { canvas, ctx } = makeCanvas(w, h);
+    if (baseCanvas) ctx.drawImage(baseCanvas, 0, 0, w, h);
+
+    const patches = Math.round(34 * clamp(amount, 0.2, 3.0));
+    const greens = ['#3f6b36', '#4d7c3f', '#659447', '#2f5228'];
+    for (let i = 0; i < patches; i++) {
+      const cx = rng() * w;
+      const cy = rng() * h;
+      const rad = 14 + rng() * 36;
+      ctx.fillStyle = greens[Math.floor(rng() * greens.length)];
+      ctx.globalAlpha = 0.65 + rng() * 0.25;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rad, rad * (0.55 + rng() * 0.4), rng() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(24, 24, 27, 0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+    return canvas;
+  }
+
+  function dirt(opts) {
+    const o = normOpts(opts, { size: 512, seed: 70, base: '#8c694a' });
+    const s = o.size;
+    const rng = mulberry32(o.seed);
+    const { canvas, ctx } = makeCanvas(s, s);
+
+    ctx.fillStyle = o.base;
+    ctx.fillRect(0, 0, s, s);
+
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = rng() > 0.5 ? shadeHex(o.base, 16) : shadeHex(o.base, -18);
+      ctx.globalAlpha = 0.26;
+      ctx.beginPath();
+      ctx.ellipse(rng() * s, rng() * s, 20 + rng() * 52, 12 + rng() * 34, rng() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Small pebbles
+    for (let i = 0; i < 65; i++) {
+      const px = rng() * s;
+      const py = rng() * s;
+      ctx.fillStyle = shadeHex(o.base, (rng() - 0.4) * 42);
+      ctx.beginPath();
+      ctx.ellipse(px, py, 3 + rng() * 6, 2 + rng() * 4, rng() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(24,24,27,0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    addBrushGrain(ctx, s, s, rng, { strokes: 100, specks: 220, darkAlpha: 0.1 });
+    return canvas;
+  }
+
   // ---------------------------------------------------------------------------
   // 5. Three.js Texture Wrapper Helper
   // ---------------------------------------------------------------------------
@@ -1247,8 +1421,16 @@
   const P = {
     // Utilities
     mulberry32,
+    rng: mulberry32,
     makeCanvas,
     toTexture,
+    tex,
+    radial,
+    planks,
+    beam,
+    rotten,
+    mossy,
+    dirt,
 
     // Classic environment & story textures
     grass,
